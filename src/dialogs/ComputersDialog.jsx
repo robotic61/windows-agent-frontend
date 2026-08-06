@@ -1,8 +1,58 @@
 // When the user double-clicks a computer,
 // a popup opens showing the full computer information.
-import {Dialog, DialogTitle, DialogContent} from "@mui/material";
+import {Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Grid, Typography} from "@mui/material";
+import { useEffect, useState } from "react";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
+// const disabledTextFieldSx = {
+//     "& .MuiInputBase-input.Mui-disabled": { // Style disabled input text black
+//         WebkitTextFillColor: "black",
+//     },
+//     "& .MuiInputLabel-root.Mui-disabled": { //  Style disabled label black
+//         color: "black",
+//     },
+// };
+
 
 function ComputersDialog({open, computer, onClose}) {
+
+    const [formData, setFormData] = useState({}); // A copy of the selected computer that the user is allowed to modify before pressing Save.
+    // initially empty object.
+
+    const [departments, setDepartments] = useState([]); // state for keeping departments data. initially empty.
+
+    // React will watch for computer changes
+    // and on first render(cuz the computersDialog component is run in the computers page but it will only pop up when open is true right)
+    // cuz the computersDialog component is run in the computers page but it will only pop up when open is true,
+    // so on first render it will only setFormData once with no computer data, since no computer row is selected yet.
+    // so we need to also watch for computer changes.
+    useEffect(() => {
+        if (computer) {
+            setFormData({...computer}) // We don't use setFormData(computer) because formData and computer would reference the same object.
+            // This create a new object with the same properties, so they no longer share the same object.
+            // When we call setFormData, React updates the formData state and re-renders the ComputersDialog component.
+        }
+    }, [computer]); // Run this effect after the first render, and run it again whenever the computer value changes.
+    // we save computer data from the computer page to the dialogs state to use the copy instead of the original 
+
+    // useEffect that fetches departments only when the dialog opens and the list is still empty
+    useEffect(() => {
+    async function loadDepartments() {
+        if (open && departments.length === 0) {
+            const response = await fetch(
+                "http://192.168.16.40:3030/api/hardware/departmentAll"
+            );
+
+            const responseData = await response.json();
+
+            setDepartments(responseData);
+        }
+    }
+    loadDepartments();
+    }, [open, departments.length]);
+
     return (
         // Dialog creates the popup window(open prop decides whether the popup is visible)
         // open = false → hidden, open = true  → visible
@@ -12,17 +62,757 @@ function ComputersDialog({open, computer, onClose}) {
         // onClose is a reference to the function from computers component.
         // so we are using the same function from computers component.
         // When MUI detects that the user is trying to close the dialog, call the function stored in the onClose prop.
+
         <Dialog 
             open={open}
             onClose={onClose}
+            fullWidth
+            maxWidth="lg" //fullWidth extends up to this maxWidth lg = 1200px(MUI predefined size)
         > 
             <DialogTitle>
                 Computer Details
             </DialogTitle>
+        
+            <DialogContent> 
 
-            <DialogContent>
-                Selected: {computer?.computer_name}
+                <LocalizationProvider dateAdapter={AdapterDayjs}
+                // LocalizationProvider provides the date system (date adapter and configuration)
+                // that all DatePicker components inside it will use.
+                >
+                
+                <Typography
+                        // Typography is MUI's component for displaying text consistently.
+                        variant="subtitle1"
+                        sx={{
+                            color: "primary.main",
+                            mb: 2 // margin bottom 2
+                        }}
+                >
+                    Information & Spec
+                </Typography>
+
+                <Grid container spacing={2}> 
+                    <Grid size={4}>
+                    <TextField  // Container = manages layout of grid items, Items(grid items) = the actual content (like TextFields).
+                        // Grid let us arrange elements in row(MUI divides each row into 12 columns.)
+                        // Grid have size of 12 columns so divided by the width of Dialog into 12 equal columns.
+                        // The Grid container arranges only its Grid item and all children(spacing={2} leaves space between every Grid container children).
+                        // Grid items specify how many of the 12 columns they want to occupy.
+                        // Grid container actually arrange everything inside it
+                        label="Computer Name"
+                        value={formData.computer_name ?? ""} //  If the value on the left is null or undefined, use the value on the right.
+                        fullWidth
+                        disabled
+                        sx={{ 
+                            //...disabledTextFieldSx, // "Take all the fields (properties) inside disabledTextFieldSx and copy them into this object."
+                            mt: 1 }} // margin-top: 8px, create space at the top of the TextField
+                        slotProps={{ // style the internal components
+                            inputLabel: {
+                                shrink: true
+                            }
+                        }}
+                    />
+                    </Grid>
+
+                    <Grid size={4}>
+                    <TextField
+                        label="Department"
+                        value={formData.dept ?? ""} // You are responsible for controlling this TextField.
+                        // When the user changes the value, here's how to update my state.
+                        fullWidth
+                        sx={{
+                            mt: 1,
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                        }}
+                        // TextField needs code that updates formData.dept whenever the user types(need onChange and cannot type due to controlled output by value prop)
+                        // onChange = When the value inside this field changes, run this function.
+                        onChange={(event) => {
+                            setFormData({
+                                ...formData, // copies all properties into new object
+                                dept: event.target.value // This gives the latest text currently inside the field.
+                                // replaces only the dept property
+                                // Because dept appears after ...formData, the newer dept value overrides the copied old value.
+                            });
+                        }}
+                        slotProps={{
+                            inputLabel: {
+                                shrink: true
+                            }
+                        }}
+                        /*
+                        User types
+                            ↓
+                        onChange runs
+                            ↓
+                        setFormData(...)
+                            ↓
+                        formData.dept becomes "IT Support"
+                            ↓
+                        React re-renders
+                            ↓
+                        value={formData.dept}
+                            ↓
+                        TextField now displays "IT Support"
+                        */
+                    />
+                    </Grid>
+
+                    <Grid size={4}>
+                        <TextField
+                        // first row done since 12 columns is fully filled
+                        // or if the next item size is more than the remaining row space
+                        // Grid container move that item to the next row
+                            label="Computer Type"
+                            value={formData.com_type ?? ""}
+                            fullWidth
+                            disabled
+                            sx={{ mt: 1 }}
+                            slotProps={{
+                            inputLabel: {
+                                shrink: true
+                            }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <TextField
+                        // different rows can use different column sizes
+                            label="Brand"
+                            value={formData.brand ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <TextField
+                            // second row filled with 12 columns and done
+                            label="Model"
+                            value={formData.model ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <TextField
+                            label="Main Board"
+                            value={formData.main_board ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <TextField
+                            label="Product Name"
+                            value={formData.product_name ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={12}>
+                        <TextField
+                            label="Serial Number"
+                            value={formData.serial_no ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={12}>
+                        <TextField
+                            label="Spec Remark"
+                            value={formData.spec_remark ?? ""}
+                            fullWidth
+                            multiline // multiline allows the TextField to display multiple lines of text instead of a single line(wraps to next row)
+                            // minRows={2}
+                            sx={{
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                            }}
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData,
+                                    spec_remark: event.target.value
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                </Grid>
+                
+                
+                <Typography
+                    variant="subtitle1"
+                    sx={{
+                        color: "primary.main",
+                        mt: 2,
+                        mb: 2
+                    }}
+                    // we seperate the grid containers for each section
+                >
+                    OS & MS Office
+                </Typography>
+                    
+                <Grid container spacing={2}>
+                    <Grid size={4}>
+                        <TextField
+                            label="Operating System"
+                            value={formData.os ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={4}>
+                        <TextField
+                            label="OS Type"
+                            value={formData.os_type ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={4}>
+                        <TextField
+                            label="Architecture"
+                            value={formData.architecture ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={12}>
+                        <TextField
+                            label="OS Remark"
+                            value={formData.os_remark ?? ""}
+                            fullWidth
+                            multiline
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                   <Grid size={4}>
+                        <TextField
+                            label="Office Software"
+                            value={formData.office_software ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={4}>
+                        <TextField
+                            label="Software Type"
+                            value={formData.sw_type ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={4}>
+                        <TextField
+                            label="Office Email"
+                            value={formData.office_email ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={12}>
+                        <TextField
+                            label="Software Remark"
+                            value={formData.sw_remark ?? ""}
+                            fullWidth
+                            multiline
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                </Grid>
+
+                <Typography
+                    variant="subtitle1"
+                    sx={{
+                        color: "primary.main",
+                        mt: 2,
+                        mb: 2
+                    }}
+                >
+                    Other Information
+                </Typography>
+
+                <Grid container spacing={2}>
+
+                    <Grid size={4}>
+                        <TextField
+                            label="Status"
+                            value={formData.status ?? ""}
+                            fullWidth
+                            sx={{
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                            }}
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData,
+                                    status: event.target.value
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={8}>
+                        <TextField
+                            label="Status Remark"
+                            value={formData.status_remark ?? ""}
+                            fullWidth
+                            multiline
+                            sx={{
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                            }}
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData,
+                                    status_remark: event.target.value
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <TextField
+                            label="Location"
+                            value={formData.location ?? ""}
+                            fullWidth
+                            sx={{
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                            }}
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData,
+                                    location: event.target.value
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <TextField
+                            label="Asset"
+                            value={formData.asset ?? ""}
+                            fullWidth
+                            sx={{
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                            }}
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData,
+                                    asset: event.target.value
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <DatePicker // A DatePicker is a component that contains a TextField for displaying/editing the date and a calendar popup for selecting the date.
+                            label="Purchase Date"
+                            format="DD/MM/YYYY" // format the component shows on UI
+                            value={
+                                formData.purchase_date   // condition ? expressionIfTruthy : expressionIfFalsy;
+                                    ? dayjs(formData.purchase_date) // If purchase_date exists, convert the ISO string into a Day.js object
+                                    // since DatePicker wants Day.js object(it dont understand plain string)
+                                    : null // use dayjs type for DatePicker to display
+                            }
+                            onChange={(value) => { // value contains the selected date on the calender(Day.js object)
+                                setFormData({
+                                    ...formData,
+                                    purchase_date: value ? value.format("YYYY-MM-DD") : null // convert day.js object into a string using format we specify. (format to store in backend and database)(This format is Directly accepted by MariaDB/MySQL DATE columns)
+                                }) // store as string in formData for backend(backend receives string => store that string into database and database store it as DATE type)
+                            }}
+                            slotProps={{
+                            textField: {
+                                fullWidth: true,
+                                sx: {
+                                    "& .MuiInputLabel-root": {
+                                        color: "black"
+                                    },
+                                    "& .MuiPickersOutlinedInput-notchedOutline": {
+                                        borderColor: "#616161"
+                                    }
+                                },
+                                slotProps: {
+                                    inputLabel: {
+                                        shrink: true
+                                    }
+                                }
+                            }
+                            }}
+                            /*
+                            Backend
+                                │
+                                ▼
+                            "2029-01-14T17:00:00.000Z"
+                                │
+                                ▼
+                            dayjs(...)
+                                │
+                                ▼
+                            Day.js object
+                                │
+                                ▼
+                            DatePicker
+                                │
+                                ▼
+                            01/15/2029
+
+
+                            DatePicker(user selects a date)
+                                    │
+                                    ▼
+                            Day.js object(value = dayjs object)
+                                    │
+                                    ▼
+                            .format("YYYY-MM-DD")
+                                    │
+                                    ▼
+                            String
+                            "2025-01-02"
+                                    │
+                                    ▼
+                            JSON
+                                    │
+                                    ▼
+                            Express
+                                    │
+                                    ▼
+                            MySQL (MySQL understands the standard date string "YYYY-MM-DD" for a DATE column) (So although the database stores a DATE, your backend sends a string like: 2025-01-02)
+                                    │
+                                    ▼
+                            DATE column
+
+
+                            User selects a date
+                                    ↓
+                            DatePicker
+                                    ↓
+                            Day.js object
+                                    ↓
+                            value.format("YYYY-MM-DD")
+                                    ↓
+                            String
+                                    ↓
+                            "2025-01-02"
+                                    ↓
+                            Save into formData
+
+
+
+                            DatePicker
+                            │
+                            ├── TextField (shows the selected date)
+                            │
+                            └── Calendar Popup (lets the user pick a date)
+                            */
+
+                            
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <DatePicker
+                            label="Warranty Date"
+                            format="DD/MM/YYYY"
+                            value={
+                                formData.warranty_date
+                                    ? dayjs(formData.warranty_date)
+                                    : null
+                            }
+                            onChange={(value) => {
+                                setFormData({
+                                    ...formData,
+                                    warranty_date: value
+                                        ? value.format("YYYY-MM-DD")
+                                        : null
+                                });
+                            }}
+                            slotProps={{
+                            textField: {
+                                fullWidth: true,
+                                sx: {
+                                    "& .MuiInputLabel-root": {
+                                        color: "black"
+                                    },
+                                    "& .MuiPickersOutlinedInput-notchedOutline": {
+                                        borderColor: "#616161"
+                                    }
+                                },
+                                slotProps: {
+                                    inputLabel: {
+                                        shrink: true
+                                    }
+                                }
+                            }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={12}>
+                        <TextField
+                            label="Remark"
+                            value={formData.remark ?? ""}
+                            fullWidth
+                            multiline
+                            sx={{
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                            }}
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData,
+                                    remark: event.target.value
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={12}>
+                        <TextField
+                            label="Remark 2"
+                            value={formData.remark2 ?? ""}
+                            fullWidth
+                            multiline
+                            sx={{
+                            "& .MuiInputLabel-root": {
+                                color: "black"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#616161"
+                            }
+                            }}
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData,
+                                    remark2: event.target.value
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                </Grid>
+
+                <Typography
+                    variant="subtitle1"
+                    sx={{
+                        color: "primary.main",
+                        mt: 2,
+                        mb: 2
+                    }}
+                >
+                    System Information
+                </Typography>
+
+                <Grid container spacing={2}>
+
+                    <Grid size={6}>
+                        <TextField
+                            label="Updated Time"
+                            value={
+                                formData.updated_time
+                                    ? dayjs(formData.updated_time).format("YYYY-MM-DD HH:mm:ss")
+                                    : ""
+                            }
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={6}>
+                        <TextField
+                            label="Last Online"
+                            value={
+                                formData.updated_time
+                                    ? dayjs(formData.updated_time).format("YYYY-MM-DD HH:mm:ss")
+                                    : ""
+                            }
+                            fullWidth
+                            disabled
+                            format='DD/MM/YYYY HH:mm:ss'
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+                    <Grid size={12}>
+                        <TextField
+                            label="Total RAM Slots"
+                            value={formData.total_ram_slots ?? ""}
+                            fullWidth
+                            disabled
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
+                    </Grid>
+
+
+                </Grid>
+
+
+                </LocalizationProvider>
+
             </DialogContent>
+
+            <DialogActions>
+                <Button onClick={onClose}>
+                    Close
+                </Button>
+            </DialogActions>
         </Dialog>
     );
 }
@@ -30,6 +820,23 @@ function ComputersDialog({open, computer, onClose}) {
 export default ComputersDialog;
 
 /*
+Current flow:
+
+Double-click a row
+        ↓
+Dialog opens with current database values
+        ↓
+User edits only the allowed fields
+        ↓
+User clicks the confirm/save button
+        ↓
+Frontend sends a POST request to your backend
+        ↓
+Backend updates the computer
+        ↓
+Dialog closes and the DataGrid fetches the latest data
+
+
 User double-clicks row
         ↓
 handleRowDoubleClick()
@@ -165,4 +972,17 @@ clicking the dark background outside the popup
 pressing Escape
 
 So yes: while the popup is visible, the MUI Dialog detects the close interaction and triggers onClose.
+*/
+
+
+
+/*
+Change to disabled
+and set disbaled textfield color to something readable
+to distinguish disabled and editable fields.
+
+maybe very light grey background
+
+or just use disabled and just change the input and label to black.
+
 */

@@ -38,7 +38,7 @@ const columns = [
     {
         field: "brand",
         headerName: "Brand",
-        width: 140
+        width: 230
     },
     {
         field: "model",
@@ -53,7 +53,7 @@ const columns = [
     {
         field: "serial_no",
         headerName: "Serial No.",
-        width: 180
+        width: 200
     },
     {
         field: "asset",
@@ -165,7 +165,7 @@ function Computers() {
                 />
             </Box>
             
-            <ComputersDialog 
+            <ComputersDialog // always render(always part of computers.jsx page), always created but only display if open is true.
                 open={dialogOpen} 
                 computer={selectedComputer}
                 onClose={handleDialogClose}
