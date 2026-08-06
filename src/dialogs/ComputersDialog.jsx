@@ -1,6 +1,6 @@
 // When the user double-clicks a computer,
 // a popup opens showing the full computer information.
-import {Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Grid, Typography} from "@mui/material";
+import {Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Grid, Typography, FormControl, InputLabel, Select, MenuItem} from "@mui/material";
 import { useEffect, useState } from "react";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -39,20 +39,60 @@ function ComputersDialog({open, computer, onClose}) {
 
     // useEffect that fetches departments only when the dialog opens and the list is still empty
     useEffect(() => {
-    async function loadDepartments() {
-        if (open && departments.length === 0) {
-            const response = await fetch(
-                "http://192.168.16.40:3030/api/hardware/departmentAll"
-            );
+        async function loadDepartments() {
+            if (open && departments.length === 0) { // runs the function whenever open = true AND departments.length === 0
+                // so we only fetch departments data when we open the dialog AND if the departments is empty
+                // so we only fetch the departments ONCE.
+                const response = await fetch(
+                    "http://192.168.16.40:3030/api/hardware/departmentAll"
+                );
 
-            const responseData = await response.json();
+                // if (!response.ok) {
+                //     console.error("Failed to load departments");
+                //     return;
+                // }
 
-            setDepartments(responseData);
+                const responseData = await response.json();
+                // Convert the JSON into a JavaScript array and wait until that's finished.
+
+                // console.log(responseData);
+
+                setDepartments(responseData); // React stores that array in state.
+
+                /*
+                Now departments contains:
+
+                [
+                    { id: 52, code: "BD", name: "BD." },
+                    { id: 18, code: "IT", name: "123130" },
+                    ...
+                ]
+
+                */
+            }
         }
-    }
-    loadDepartments();
-    }, [open, departments.length]);
 
+        loadDepartments();
+    }, [open, departments.length]); // run this effect once after the first render and whenever one of these values changes.
+    // we only care about: Is the array empty? dont watch departments, cuz setDepartments(responseData) creates new object reference.
+
+    /*
+    First open
+    ↓
+    Fetch
+
+    Second open
+    ↓
+    Already have departments
+    ↓
+    No fetch
+
+    Third open
+    ↓
+    Already have departments
+    ↓
+    No fetch
+    */
     return (
         // Dialog creates the popup window(open prop decides whether the popup is visible)
         // open = false → hidden, open = true  → visible
@@ -93,73 +133,152 @@ function ComputersDialog({open, computer, onClose}) {
 
                 <Grid container spacing={2}> 
                     <Grid size={4}>
-                    <TextField  // Container = manages layout of grid items, Items(grid items) = the actual content (like TextFields).
-                        // Grid let us arrange elements in row(MUI divides each row into 12 columns.)
-                        // Grid have size of 12 columns so divided by the width of Dialog into 12 equal columns.
-                        // The Grid container arranges only its Grid item and all children(spacing={2} leaves space between every Grid container children).
-                        // Grid items specify how many of the 12 columns they want to occupy.
-                        // Grid container actually arrange everything inside it
-                        label="Computer Name"
-                        value={formData.computer_name ?? ""} //  If the value on the left is null or undefined, use the value on the right.
-                        fullWidth
-                        disabled
-                        sx={{ 
-                            //...disabledTextFieldSx, // "Take all the fields (properties) inside disabledTextFieldSx and copy them into this object."
-                            mt: 1 }} // margin-top: 8px, create space at the top of the TextField
-                        slotProps={{ // style the internal components
-                            inputLabel: {
-                                shrink: true
-                            }
-                        }}
-                    />
+                        <TextField  // Container = manages layout of grid items, Items(grid items) = the actual content (like TextFields).
+                            // Grid let us arrange elements in row(MUI divides each row into 12 columns.)
+                            // Grid have size of 12 columns so divided by the width of Dialog into 12 equal columns.
+                            // The Grid container arranges only its Grid item and all children(spacing={2} leaves space between every Grid container children).
+                            // Grid items specify how many of the 12 columns they want to occupy.
+                            // Grid container actually arrange everything inside it
+                            label="Computer Name"
+                            value={formData.computer_name ?? ""} //  If the value on the left is null or undefined, use the value on the right.
+                            fullWidth
+                            disabled
+                            sx={{ 
+                                //...disabledTextFieldSx, // "Take all the fields (properties) inside disabledTextFieldSx and copy them into this object."
+                                mt: 1 }} // margin-top: 8px, create space at the top of the TextField
+                            slotProps={{ // style the internal components
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                        />
                     </Grid>
 
                     <Grid size={4}>
-                    <TextField
-                        label="Department"
-                        value={formData.dept ?? ""} // You are responsible for controlling this TextField.
-                        // When the user changes the value, here's how to update my state.
-                        fullWidth
-                        sx={{
-                            mt: 1,
-                            "& .MuiInputLabel-root": {
-                                color: "black"
-                            },
-                            "& .MuiOutlinedInput-notchedOutline": {
-                                borderColor: "#616161"
-                            }
-                        }}
-                        // TextField needs code that updates formData.dept whenever the user types(need onChange and cannot type due to controlled output by value prop)
-                        // onChange = When the value inside this field changes, run this function.
-                        onChange={(event) => {
-                            setFormData({
-                                ...formData, // copies all properties into new object
-                                dept: event.target.value // This gives the latest text currently inside the field.
-                                // replaces only the dept property
-                                // Because dept appears after ...formData, the newer dept value overrides the copied old value.
-                            });
-                        }}
-                        slotProps={{
-                            inputLabel: {
-                                shrink: true
-                            }
-                        }}
-                        /*
-                        User types
-                            ↓
-                        onChange runs
-                            ↓
-                        setFormData(...)
-                            ↓
-                        formData.dept becomes "IT Support"
-                            ↓
-                        React re-renders
-                            ↓
-                        value={formData.dept}
-                            ↓
-                        TextField now displays "IT Support"
-                        */
-                    />
+                        <FormControl 
+                            fullWidth // dropdown is built from multiple components, The outermost component is: FormControl
+                            sx={{
+                                mt: 1
+                            }}
+                        >
+                            <InputLabel 
+                                id="department-label"
+                                shrink={true}
+                            >
+                                Department
+                            </InputLabel>
+
+                            <Select // container for options
+                            /*
+                            remember the selected value (value)
+                            react when the user chooses something (onChange)
+                            display the selected option
+
+                            Department
+                            ┌─────────────────┐
+                            │ ▼ IT            │  ← Select
+                            └─────────────────┘
+                                │
+                                ▼
+                            IT               ← MenuItem
+                            HR               ← MenuItem
+                            BD               ← MenuItem
+                            */
+                                labelId="department-label"
+                                label="Department"
+                                value={formData.dept ?? ""} // Which option should I show as selected
+                                // Reacts looks through all the MenuItem and see the matching value and 
+                                // displays the content of MenuItem = {department.code}
+                                // each department: { id: 52, code: "BD" }
+
+
+                                /*
+                                    Select needs something like this for options: 
+                                    <Select>
+                                    [
+                                        <MenuItem ...>IT</MenuItem>
+                                        <MenuItem ...>HR</MenuItem>
+                                        <MenuItem ...>BD</MenuItem>
+                                    ]
+                                    </Select>
+
+                                */
+                               onChange={(event) => {
+                                    setFormData({
+                                        ...formData,
+                                        dept: event.target.value // value of the selected MenuItem.
+                                    });
+                               }}
+
+                               /*
+                                Complete Departments flow: 
+                                Dialog opens
+                                        │
+                                        ▼
+                                departments is empty
+                                        │
+                                        ▼
+                                Fetch API
+                                        │
+                                        ▼
+                                [
+                                    { id:43, code:"CE" },
+                                    { id:18, code:"IT" },
+                                    ...
+                                ]
+                                        │
+                                        ▼
+                                setDepartments(...)
+                                        │
+                                        ▼
+                                React re-renders
+                                        │
+                                        ▼
+                                departments.map(...)
+                                        │
+                                        ▼
+                                [
+                                    <MenuItem value={43}>CE</MenuItem>,
+                                    <MenuItem value={18}>IT</MenuItem>,
+                                    ...
+                                ]
+                                        │
+                                        ▼
+                                <Select>
+                                        │
+                                        ▼
+                                Dropdown shown
+                                        │
+                                        ▼
+                                User selects CE
+                                        │
+                                        ▼
+                                event.target.value = 43
+                                        │
+                                        ▼
+                                setFormData(...)
+                                        │
+                                        ▼
+                                formData.dept = 43
+                                        │
+                                        ▼
+                                Select displays "CE"
+
+                                */
+                            >  
+                        
+                                {departments.map((department) => ( //  do something with each item in the array(department) and creates a new array.
+                                    <MenuItem
+                                        key={department.id}   // React list tracking
+                                        value={department.id} // what gets saved
+                                        // {department.code} is the display text(the selected option) AND what the user sees for each option.
+                                    >
+                                        {department.code}
+                                    </MenuItem>
+                                ))}
+
+                            </Select>
+                        </FormControl>
                     </Grid>
 
                     <Grid size={4}>
@@ -985,4 +1104,47 @@ maybe very light grey background
 
 or just use disabled and just change the input and label to black.
 
-*/
+
+                            label="Department"
+                            value={formData.dept ?? ""} // You are responsible for controlling this TextField.
+                            // When the user changes the value, here's how to update my state.
+                            fullWidth
+                            sx={{
+                                mt: 1,
+                                "& .MuiInputLabel-root": {
+                                    color: "black"
+                                },
+                                "& .MuiOutlinedInput-notchedOutline": {
+                                    borderColor: "#616161"
+                                }
+                            }}
+                            // TextField needs code that updates formData.dept whenever the user types(need onChange and cannot type due to controlled output by value prop)
+                            // onChange = When the value inside this field changes, run this function.
+                            onChange={(event) => {
+                                setFormData({
+                                    ...formData, // copies all properties into new object
+                                    dept: event.target.value // This gives the latest text currently inside the field.
+                                    // replaces only the dept property
+                                    // Because dept appears after ...formData, the newer dept value overrides the copied old value.
+                                });
+                            }}
+                            slotProps={{
+                                inputLabel: {
+                                    shrink: true
+                                }
+                            }}
+                            /*
+                            User types
+                                ↓
+                            onChange runs
+                                ↓
+                            setFormData(...)
+                                ↓
+                            formData.dept becomes "IT Support"
+                                ↓
+                            React re-renders
+                                ↓
+                            value={formData.dept}
+                                ↓
+                            TextField now displays "IT Support"
+                            */

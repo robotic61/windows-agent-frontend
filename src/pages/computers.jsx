@@ -95,7 +95,7 @@ function Computers() {
     */
    // When a user double-clicks a Data Grid row, MUI gives us information about that row through params.
    function handleRowDoubleClick(params) { // React/MUI creates params object and pass into my function
-    setSelectedComputer(params.row); // params.row is the field(property) containing json data of that row.
+    setSelectedComputer(params.row); // params.row is all field(property) containing json data of that row.
     // stores the full clicked computer object in state.
     setDialogOpen(true);
     /*
