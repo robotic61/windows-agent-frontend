@@ -120,16 +120,30 @@ function ComputersDialog({open, computer, departments, onClose, onSaveSuccess}) 
             status_remark: formData.status_remark,
             location: formData.location,
             asset: formData.asset,
-            purchase_date: formData.purchase_date,
-            warranty_date: formData.warranty_date,
+            purchase_date: formData.purchase_date
+                ? dayjs(formData.purchase_date).format("YYYY-MM-DD")
+                : null, 
+                /*
+                We only changed the date format when selecting date in DatePicker, we should change format if we didnt pick date as well.
+                Your database columns are DATE, but the frontend is currently sending ISO datetime strings like:
+                2026-08-08T17:00:00.000Z
+
+                MariaDB DATE expects:
+
+                2026-08-08
+                */
+            warranty_date: formData.warranty_date
+                ? dayjs(formData.warranty_date).format("YYYY-MM-DD")
+                : null,
             remark: formData.remark,
             remark2: formData.remark2
         };
 
         const response = await fetch(
-            `http://localhost:3070/computers/${formData.serial_no}`, // puts the selected computer’s serial number into the URL.
+             `http://192.168.16.40:3070/computers/${formData.serial_no}`, // puts the selected computer’s serial number into the URL.
+            //`http://localhost:3070/computers/${formData.serial_no}`,
             {
-                method: "PUT", // tells the backend is an update request.
+                method: "PUT", // tells the backend this is an update request.
                 headers: {
                     "Content-Type":  "application/json" // tells Express the request body is JSON.
                 },
@@ -205,7 +219,7 @@ function ComputersDialog({open, computer, departments, onClose, onSaveSuccess}) 
 
 
         Full flow:
-        
+
         Edit field
         ↓
         formData changes
@@ -1034,8 +1048,8 @@ function ComputersDialog({open, computer, departments, onClose, onSaveSuccess}) 
                         <TextField
                             label="Last Online"
                             value={
-                                formData.updated_time
-                                    ? dayjs(formData.updated_time).format("YYYY-MM-DD HH:mm:ss")
+                                formData.last_online
+                                    ? dayjs(formData.last_online).format("YYYY-MM-DD HH:mm:ss")
                                     : ""
                             }
                             fullWidth
@@ -1072,12 +1086,12 @@ function ComputersDialog({open, computer, departments, onClose, onSaveSuccess}) 
             </DialogContent>
 
             <DialogActions>
-                <Button onClick={onClose}>
-                    Close
+                <Button onClick={onClose} color="error" variant="outlined">
+                    CLOSE
                 </Button>
 
-                <Button onClick={handleSave}>
-                    Save
+                <Button onClick={handleSave} color="success" variant="outlined">
+                    SAVE
                 </Button>
             </DialogActions>
         </Dialog>

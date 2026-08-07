@@ -1,3 +1,5 @@
+import { Typography } from "@mui/material";
+
 function PageTitle({title}) { // same as const { title } = props;
     // using js feature called object destructing
     // eg. const { name, age } = person;

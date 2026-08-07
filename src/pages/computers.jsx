@@ -226,14 +226,29 @@ function Computers() {
     */
 
     return (
-        <>
+        <Box  // container for the whole page(return require returning one parent component only)
+            sx={{
+                    p: 2,
+                    height: "100vh", // Make this page container exactly the height of the browser viewport.
+                    boxSizing: "border-box", // means the p: 2 padding is counted inside that 100vh, instead of making the page taller than the screen.
+                    display: "flex", // turns this Box into a flex container.
+                    flexDirection: "column" // Arrange my children vertically from top to bottom.
+                }}
+        > 
             <PageTitle title="Hardware Record"/>
 
-            <Box sx={{height: 800}}>
-                <DataGrid 
-                    rows={rows}
+            <Box sx={{ flex: 1}}>
+                <DataGrid //This inner Box is DataGrid container
+                    rows={rows} // flex: 1 tells DataGrid Box to take all remaining height.
                     columns={columns}
                     onRowDoubleClick={handleRowDoubleClick} // MUI's DataGrid event, When a user double-clicks a row, call this function.(DataGrid will later call: handleRowDoubleClick(params);)
+                    initialState={{ // When the DataGrid is first created, start with 25 rows per page.
+                        pagination: {
+                            paginationModel: {
+                                pageSize: 25
+                            }
+                        }
+                    }}
                 />
             </Box>
             
@@ -244,7 +259,7 @@ function Computers() {
                 onClose={handleDialogClose}
                 onSaveSuccess={handleSaveSuccess} // function after pressing save button
             /> 
-        </> // sends the dialogOpen and selectedComputer state and handleDialogClose function to component as prop
+        </Box>// sends the dialogOpen and selectedComputer state and handleDialogClose function to component as prop
     ); 
 }
 
