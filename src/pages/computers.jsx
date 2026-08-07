@@ -18,50 +18,6 @@ computer_name → one property of that computer.
 */
 
 // Outside the component, Things that never change(so we only need to create the array once)
-const columns = [
-    {
-        field: "computer_name", // Look for a property named computer_name in each row object.
-        headerName: "Computer Name", // This is simply what the user sees at the top of the table.
-        // Displayed to the user as: Computer Name, The database field name and the user-friendly column heading don't have to be the same.
-        width: 250 // This column should be 250 pixels wide.
-    },
-    {
-        field: "dept",
-        headerName: "Department",
-        width: 140
-    },
-    {
-        field: "com_type",
-        headerName: "Computer Type",
-        width: 150
-    },
-    {
-        field: "brand",
-        headerName: "Brand",
-        width: 230
-    },
-    {
-        field: "model",
-        headerName: "Model",
-        width: 220
-    },
-    {
-        field: "os",
-        headerName: "Operating System",
-        width: 220
-    },
-    {
-        field: "serial_no",
-        headerName: "Serial No.",
-        width: 200
-    },
-    {
-        field: "asset",
-        headerName: "Asset",
-        width: 180
-    }
-
-];
 
 // rows = What data do I have?
 // columns = How should that data be displayed?
@@ -93,6 +49,74 @@ function Computers() {
         ↓
     dialogOpen becomes true
     */
+   const [departments, setDepartments] = useState([]); // state for keeping departments data. initially empty.
+   // This moves the department list to the parent page, where both the DataGrid and ComputersDialog will eventually be able to use it.
+
+
+   // move column inside component to use the departments state.
+   const columns = [
+        {
+            field: "computer_name", // Look for a property named computer_name in each row object.
+            headerName: "Computer Name", // This is simply what the user sees at the top of the table.
+            // Displayed to the user as: Computer Name, The database field name and the user-friendly column heading don't have to be the same.
+            width: 250 // This column should be 250 pixels wide.
+        },
+        {
+            field: "dept",
+            headerName: "Department",
+            width: 140,
+            // value is the value of the field "dept"
+            valueGetter: (value) => { // Before displaying this cell, let me decide what value should be shown. Don't display the raw value. Let me calculate what to display.
+                const department = departments.find(
+                    (department) => department.id === value
+                ); // loops through one element of the array at a time and returns the matched item.
+
+                return department?.code ?? ""; // returns the matched department id code(eg. IT)
+            } // { id: 18, code: "IT" }
+
+            /*
+            Eg: Departments:
+            [
+                { id: 18, code: "IT" },
+                { id: 43, code: "CE" },
+                { id: 52, code: "BD" }
+            ]
+
+            column.valueGetter(52);
+            */
+        },
+        {
+            field: "com_type",
+            headerName: "Computer Type",
+            width: 150
+        },
+        {
+            field: "brand",
+            headerName: "Brand",
+            width: 230
+        },
+        {
+            field: "model",
+            headerName: "Model",
+            width: 220
+        },
+        {
+            field: "os",
+            headerName: "Operating System",
+            width: 220
+        },
+        {
+            field: "serial_no",
+            headerName: "Serial No.",
+            width: 200
+        },
+        {
+            field: "asset",
+            headerName: "Asset",
+            width: 180
+        }
+
+    ];
    // When a user double-clicks a Data Grid row, MUI gives us information about that row through params.
    function handleRowDoubleClick(params) { // React/MUI creates params object and pass into my function
     setSelectedComputer(params.row); // params.row is all field(property) containing json data of that row.
@@ -117,6 +141,34 @@ function Computers() {
    // set dialogOpen state to false so when rerender the open is false in the ComputersDialog(no Dialog open since false)
    function handleDialogClose() {
         setDialogOpen(false);
+   }
+
+   /*
+   After a successful update, do not call GET /computers again.
+   Instead: (So we don't waste server space)
+
+    ComputersDialog
+        ↓
+    has updated formData(data saved to the database)
+        ↓
+    passes formData back to Computers.jsx
+        ↓
+    Computers.jsx uses setRows()
+        ↓
+    only that row changes in the frontend
+   */
+  // This updates only the frontend state and makes the DataGrid re-render without fetching /computers again.
+   // create a function in Computers.jsx that receives the updated formData
+   function handleSaveSuccess(updatedComputer) { //updatedComputer is the dialog's formData. (object of that row)
+        const updatedRows = rows.map((row) => { // loop through every rows in Computers list page, 
+        // for each row array of object rows, so each row is each object.
+            if (row.serial_no === updatedComputer.serial_no) {// Is this the row for the computer we just edited?
+                return updatedComputer; // replace that old row with the new edited data row(object).
+            }
+            return row; // else keep the existing row unchanged.
+        });
+
+        setRows(updatedRows); // updates the DataGrid(rerenders)
    }
 
     async function fetchComputers() {
@@ -153,6 +205,26 @@ function Computers() {
     // first argument: function/arrow function => What should I do?
     // second argument: tells => When should I do it?
     // React decides when to run that function based on the second argument (the dependency array)
+
+    useEffect(() => {
+    async function loadDepartments() {
+        if (departments.length === 0) {
+            const response = await fetch("http://192.168.16.40:3030/api/hardware/departmentAll");
+            const data = await response.json();
+            setDepartments(data);
+        }
+    }
+        loadDepartments();
+    }, []); // When the page loads, fetch the department list once.And State remains as long as user dont press refresh(destroys React app)
+
+    /*
+    We want:
+    Computers
+    ├── departments
+    ├── DataGrid uses departments
+    └── ComputersDialog uses departments
+    */
+
     return (
         <>
             <PageTitle title="Hardware Record"/>
@@ -168,7 +240,9 @@ function Computers() {
             <ComputersDialog // always render(always part of computers.jsx page), always created but only display if open is true.
                 open={dialogOpen} 
                 computer={selectedComputer}
+                departments={departments}
                 onClose={handleDialogClose}
+                onSaveSuccess={handleSaveSuccess} // function after pressing save button
             /> 
         </> // sends the dialogOpen and selectedComputer state and handleDialogClose function to component as prop
     ); 
@@ -181,6 +255,30 @@ export default Computers;
 // "Other files are allowed to use this component."
 
 /*
+Full flow:
+
+Load page
+   ↓
+GET computers + GET departments
+   ↓
+DataGrid
+
+Double-click computer
+   ↓
+Dialog
+   ↓
+Edit fields
+   ↓
+Save
+   ↓
+PUT update API
+   ↓
+Database updated
+   ↓
+setRows() updates frontend only
+   ↓
+Dialog closes
+
 HTML style:
 
 style={{
